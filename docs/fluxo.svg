@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="440" viewBox="0 0 960 440" role="img" aria-labelledby="te-title te-desc">
+<title id="te-title">tse-eleicoes: do pedido ao dado oficial</title>
+<desc id="te-desc">Fluxo em quatro colunas. Quem pesquisa, faz jornalismo, assessoria ou consulta cidadã pede ao agente ou chama o pacote em Python. A skill tse-eleicoes e a classe TSEClient consultam o DivulgaCandContas, com rotas como /eleicao/ordinarias e /candidatura/listar, e o portal CKAN do TSE, com /package_list, /package_search e /package_show. Voltam JSON com os campos oficiais, links de arquivos ZIP e erros tipados.</desc>
+<style>
+    .te-h1 { font: 400 22px Georgia, 'Times New Roman', serif; fill: #1f2328; }
+    .te-eye { font: 600 11px ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace; fill: #57606a; letter-spacing: 0.06em; }
+    .te-item { font: 600 14px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif; fill: #1f2328; }
+    .te-note { font: 400 12px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif; fill: #57606a; }
+    .te-note-acc { font: 400 12px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif; fill: #0550ae; }
+    .te-name-acc { font: 700 13px ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace; fill: #0550ae; }
+    .te-mono { font: 400 12px ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace; fill: #1f2328; }
+    .te-host { font: 400 11.5px ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace; fill: #57606a; }
+    .te-ep { font: 400 12px ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace; fill: #1f2328; }
+    .te-title { font: 600 13px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif; fill: #1f2328; }
+    .te-foot { font: 400 12px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif; fill: #57606a; }
+    </style>
+<defs>
+<marker id="te-arr-muted" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#57606a"/></marker>
+<marker id="te-arr-link" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#0969da"/></marker>
+</defs>
+<rect x="0.75" y="0.75" width="958.5" height="438.5" rx="8" fill="#ffffff" stroke="#d0d7de" stroke-width="1.5"/>
+<text class="te-h1" x="24" y="48">tse-eleicoes: do pedido ao dado oficial</text>
+<text class="te-eye" x="24" y="84">1 QUEM PERGUNTA</text>
+<text class="te-eye" x="208" y="84">2 SKILL E PACOTE</text>
+<text class="te-eye" x="420" y="84">3 ROTAS OFICIAIS</text>
+<text class="te-eye" x="776" y="84">4 O QUE VOLTA</text>
+<line x1="168" y1="240" x2="206" y2="240" stroke="#57606a" stroke-width="1.5" marker-end="url(#te-arr-muted)"/>
+<line x1="380" y1="240" x2="418" y2="240" stroke="#0969da" stroke-width="1.5" marker-end="url(#te-arr-link)"/>
+<line x1="736" y1="240" x2="774" y2="240" stroke="#57606a" stroke-width="1.5" stroke-dasharray="5,4" marker-end="url(#te-arr-muted)"/>
+<g id="te-box-a">
+<rect x="24" y="96" width="144" height="288" rx="6" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1"/>
+<text class="te-item" x="40" y="128">Pesquisa</text>
+<text class="te-item" x="40" y="156">Jornalismo</text>
+<text class="te-item" x="40" y="184">Assessoria</text>
+<text class="te-item" x="40" y="212">Consulta cidadã</text>
+<text class="te-note" x="40" y="252">pede ao agente</text>
+<text class="te-note" x="40" y="269">ou chama em Python</text>
+</g>
+<g id="te-box-b">
+<rect x="208" y="96" width="172" height="288" rx="6" fill="#ddf4ff" stroke="#0969da" stroke-width="1.5"/>
+<text class="te-name-acc" x="224" y="128">tse-eleicoes</text>
+<text class="te-note-acc" x="224" y="154">para o agente</text>
+<text class="te-mono" x="224" y="171">SKILL.md</text>
+<text class="te-mono" x="224" y="189">references/</text>
+<text class="te-note-acc" x="224" y="215">para o Python</text>
+<text class="te-mono" x="224" y="232">tse_client.py</text>
+<text class="te-mono" x="224" y="250">TSEClient</text>
+<text class="te-note-acc" x="224" y="276">até 3 tentativas</text>
+</g>
+<g id="te-box-c">
+<rect x="420" y="96" width="316" height="288" rx="6" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1"/>
+<text class="te-host" x="436" y="128">divulgacandcontas.tse.jus.br</text>
+<text class="te-host" x="436" y="145">/divulga/rest/v1</text>
+<text class="te-ep" x="436" y="166">/eleicao/ordinarias</text>
+<text class="te-ep" x="436" y="185">/eleicao/anos-eleitorais</text>
+<text class="te-ep" x="436" y="204">/candidatura/listar/…/candidatos</text>
+<text class="te-ep" x="436" y="223">/candidatura/buscar/…/{candidato_id}</text>
+<text class="te-ep" x="436" y="242">/prestador/consulta/…</text>
+<text class="te-host" x="436" y="269">dadosabertos.tse.jus.br/api/3/action</text>
+<text class="te-ep" x="436" y="290">/package_list</text>
+<text class="te-ep" x="436" y="309">/package_search</text>
+<text class="te-ep" x="436" y="328">/package_show</text>
+<text class="te-note" x="436" y="351">e mais 3 rotas no código</text>
+</g>
+<g id="te-box-d">
+<rect x="776" y="96" width="160" height="288" rx="6" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1"/>
+<text class="te-title" x="792" y="128">JSON oficial</text>
+<text class="te-note" x="792" y="147">campos com os nomes</text>
+<text class="te-note" x="792" y="164">da fonte</text>
+<text class="te-title" x="792" y="195">Links de ZIP</text>
+<text class="te-note" x="792" y="214">arquivos do portal</text>
+<text class="te-note" x="792" y="231">de dados abertos</text>
+<text class="te-title" x="792" y="262">Erros tipados</text>
+<text class="te-mono" x="792" y="281">TSEAPIError</text>
+<text class="te-note" x="792" y="299">e subclasses</text>
+</g>
+<text class="te-foot" x="24" y="416">Fontes: DivulgaCandContas e Portal de Dados Abertos do TSE (CKAN). GET público, sem chave. “…” omite parâmetros.</text>
+</svg>

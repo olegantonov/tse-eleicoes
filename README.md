@@ -1,272 +1,275 @@
-# TSE Eleições - Cliente Python
+# tse-eleicoes
 
 [![Python](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-[![Tests](https://github.com/olegantonov/tse-eleicoes/actions/workflows/tests.yml/badge.svg)](https://github.com/olegantonov/tse-eleicoes/actions)
+[![Tests](https://github.com/olegantonov/tse-eleicoes/actions/workflows/tests.yml/badge.svg)](https://github.com/olegantonov/tse-eleicoes/actions/workflows/tests.yml)
 
-Cliente Python assíncrono para as APIs do [TSE (Tribunal Superior Eleitoral)](https://www.tse.jus.br/).
+Skill para agentes de código compatíveis com SKILL.md e cliente Python assíncrono que consulta as APIs públicas do Tribunal Superior Eleitoral (TSE), para quem pesquisa, apura ou acompanha eleições, candidaturas e prestação de contas sem montar cada requisição à mão.
 
-Integra dois serviços:
-- **DivulgaCandContas REST** — dados em tempo real de candidatos, eleições e prestação de contas
-- **CKAN Dados Abertos** — portal de datasets oficiais para download em massa
+![Fluxo em quatro colunas: quem pergunta, a skill e o pacote tse-eleicoes, as rotas oficiais do TSE e o que volta](docs/fluxo.svg)
 
-## Características
+## Para quem é
 
-- Cliente assíncrono com `httpx`
-- Tratamento robusto de erros com retry automático (backoff exponencial)
-- Logging estruturado
-- Type hints completos (Python 3.11+)
-- Sem necessidade de autenticação
-- 30+ métodos cobrindo eleições, candidatos, prestação de contas e dados abertos
-- Constantes prontas: IDs de eleições e códigos de cargos
+- **Pesquisa:** conjuntos de dados oficiais de candidatos, resultados e eleitorado no Portal de Dados Abertos, com o link de cada arquivo.
+- **Jornalismo:** candidatos de um município por cargo, bens declarados e prestação de contas de campanha.
+- **Assessoria:** cargos em disputa num município, eleições suplementares por estado e candidatos de um partido.
+- **Consulta cidadã:** eleições ordinárias, anos eleitorais e candidatos eleitos de um município.
+
+## Dados e fonte
+
+O pacote usa duas fontes públicas do TSE, sem cadastro nem chave. O código chama 11 rotas.
+
+| Fonte | Base | Uso |
+| --- | --- | --- |
+| [DivulgaCandContas](https://divulgacandcontas.tse.jus.br/divulga/) | `https://divulgacandcontas.tse.jus.br/divulga/rest/v1` | eleições, candidaturas e prestação de contas |
+| [Portal de Dados Abertos (CKAN)](https://dadosabertos.tse.jus.br/) | `https://dadosabertos.tse.jus.br/api/3/action` | catálogo de conjuntos de dados e arquivos para download |
+
+| Tema | Rotas |
+| --- | --- |
+| Eleições | `/eleicao/ordinarias`, `/eleicao/anos-eleitorais`, `/eleicao/listar/municipios/{eleicao_id}/{municipio_cod}/cargos`, `/eleicao/estados/{ano}/ano`, `/eleicao/suplementares/{ano}/{uf}` |
+| Candidaturas | `/candidatura/listar/{ano}/{municipio_cod}/{eleicao_id}/{cargo_cod}/candidatos`, `/candidatura/buscar/{ano}/{municipio_cod}/{eleicao_id}/candidato/{candidato_id}` |
+| Prestação de contas | `/prestador/consulta/{eleicao_id}/{ano}/{municipio_cod}/{cargo_cod}/90/90/{candidato_id}` |
+| Dados abertos | `/package_list`, `/package_search`, `/package_show` |
+
+Bens, foto e redes sociais saem da resposta de `/candidatura/buscar`. A busca por nome, o filtro de eleitos e o filtro por partido trabalham no próprio cliente sobre a lista de `/candidatura/listar`. A pasta [`references/`](references/) descreve as duas APIs, com exemplos de resposta e códigos de municípios.
+
+## Estado atual
+
+- Versão 1.0.0, conforme `pyproject.toml` e `SKILL.md`. O repositório ainda não tem tag.
+- Python 3.11 ou mais novo. A única dependência de execução é `httpx`.
+- O cliente tenta cada requisição até 3 vezes em timeout, erro de conexão ou HTTP 5xx, com espera crescente. HTTP 404 levanta `TSENotFoundError` na hora. Outros erros 4xx levantam `TSEAPIError` sem nova tentativa.
+- O workflow [`tests.yml`](.github/workflows/tests.yml) roda `pytest tests/` em Python 3.11 e 3.12 a cada push e pull request na branch `main`. Os 36 testes usam respostas simuladas e não chamam a rede.
+- Limite observado: em 18/12/2026, chamadas de teste ao DivulgaCandContas receberam HTTP 403, e o Portal de Dados Abertos respondeu normalmente. Os exemplos do DivulgaCandContas neste README seguem o código e os testes, mas não rodaram nessa data.
+- `get_url_download_candidatos(ano)` e `get_url_download_resultados(ano)` devolvem o primeiro arquivo `.zip` cujo endereço contém o ano. Confira o nome do arquivo antes de baixar: ele pode não ser o arquivo principal do conjunto.
 
 ## Instalação
 
+### Como skill
+
+Clone o repositório na pasta de skills do seu agente. O agente lê `SKILL.md`, consulta `references/` e importa `tse_client.py`.
+
 ```bash
-# Clone o repositório
 git clone https://github.com/olegantonov/tse-eleicoes.git
-cd tse-eleicoes
-
-# Instale as dependências
-pip install -r requirements.txt
-
-# Para desenvolvimento
-pip install -r requirements-dev.txt
 ```
 
-## Uso Básico
+### Como pacote Python
 
-### Listar Eleições e Anos Eleitorais
+```bash
+git clone https://github.com/olegantonov/tse-eleicoes.git
+cd tse-eleicoes
+pip install -r requirements.txt        # httpx
+pip install -r requirements-dev.txt    # httpx, pytest, ruff, mypy e black
+```
+
+## Exemplo
 
 ```python
 import asyncio
-from tse_client import get_tse_client
+
+from tse_client import TSEClient
+
 
 async def main():
-    client = get_tse_client()
+    client = TSEClient()
     try:
-        # Listar eleições ordinárias
-        eleicoes = await client.get_eleicoes_ordinarias()
-
-        # Anos com eleições disponíveis
-        anos = await client.get_anos_eleitorais()
-        print(f"Anos disponíveis: {anos}")
+        dataset = await client.get_dataset("candidatos-2024")
+        print(dataset["title"])
+        for recurso in dataset["resources"][:3]:
+            print("-", recurso["name"])
     finally:
         await client.close()
+
 
 asyncio.run(main())
 ```
 
-### Buscar Candidatos
+Saída real em 18/12/2026:
 
-```python
-import asyncio
-from tse_client import get_tse_client, ELEICOES_ORDINARIAS
-
-async def main():
-    client = get_tse_client()
-    try:
-        # Candidatos a prefeito em São Paulo nas Municipais 2024
-        candidatos = await client.get_candidatos(
-            ano=2024,
-            municipio_cod="71072",   # código TSE de São Paulo
-            eleicao_id=ELEICOES_ORDINARIAS["2024"],
-            cargo_cod="11"           # 11 = Prefeito
-        )
-
-        for c in candidatos:
-            print(f"{c.get('nomeUrna')} — {c.get('siglaPartido')}")
-
-        # Filtrar por partido
-        pt = await client.get_candidatos_por_partido(
-            "PT", 2024, "71072", ELEICOES_ORDINARIAS["2024"], "11"
-        )
-
-        # Buscar por nome
-        results = await client.buscar_candidato_por_nome(
-            "Boulos", 2024, "71072", ELEICOES_ORDINARIAS["2024"], "11"
-        )
-    finally:
-        await client.close()
+```text
+Candidatos - 2024
+- Candidatos
+- Candidatos - Informações complementares
+- Bens de candidatos
 ```
 
-### Detalhe de Candidato (bens, redes sociais, foto)
+## Métodos do cliente
 
-```python
-async def main():
-    client = get_tse_client()
-    try:
-        candidato = await client.get_candidato(
-            ano=2024,
-            municipio_cod="71072",
-            eleicao_id="2045202024",
-            candidato_id="280001636560"
-        )
-
-        # Bens declarados
-        bens = await client.get_bens_candidato(2024, "71072", "2045202024", "280001636560")
-        print(f"Total de bens: {len(bens)}")
-
-        # Redes sociais
-        redes = await client.get_redes_sociais_candidato(2024, "71072", "2045202024", "280001636560")
-
-        # URL da foto
-        foto = await client.get_foto_candidato_url(2024, "71072", "2045202024", "280001636560")
-    finally:
-        await client.close()
-```
-
-### Prestação de Contas
-
-```python
-async def main():
-    client = get_tse_client()
-    try:
-        prestacao = await client.get_prestacao_contas(
-            eleicao_id="2045202024",
-            ano=2024,
-            municipio_cod="71072",
-            cargo_cod="11",
-            candidato_id="280001636560"
-        )
-
-        # Top doadores
-        ranking = await client.get_ranking_doadores(
-            "2045202024", 2024, "71072", "11", "280001636560"
-        )
-        for doador in ranking[:5]:
-            print(f"{doador.get('nome')}: R$ {doador.get('valor')}")
-    finally:
-        await client.close()
-```
-
-### Dados Abertos (CKAN)
-
-```python
-async def main():
-    client = get_tse_client()
-    try:
-        # Listar todos os datasets
-        datasets = await client.get_datasets()
-
-        # Buscar datasets de candidatos
-        candidatos_ds = await client.get_datasets_candidatos()
-
-        # URL de download do ZIP de candidatos 2024
-        url = await client.get_url_download_candidatos(2024)
-        print(f"Download candidatos 2024: {url}")
-
-        # URL de download dos resultados 2022
-        url = await client.get_url_download_resultados(2022)
-    finally:
-        await client.close()
-```
-
-### Usando Constantes Prontas
-
-```python
-from tse_client import ELEICOES_ORDINARIAS, CARGOS, nome_cargo, nome_eleicao
-
-# IDs de eleições conhecidos
-print(ELEICOES_ORDINARIAS)
-# {'2024': '2045202024', '2022': '2040602022', ...}
-
-# Códigos de cargos
-print(CARGOS)
-# {'11': 'Prefeito', '13': 'Vereador', '5': 'Senador', ...}
-
-# Lookup helpers
-print(nome_cargo("11"))           # "Prefeito"
-print(nome_eleicao("2045202024")) # "2024"
-```
-
-## Métodos Disponíveis
+Todos os métodos de `TSEClient` são assíncronos. `get_tse_client()` devolve uma instância única do cliente, e `close_tse_client()` fecha essa instância.
 
 ### Eleições
-| Método | Descrição |
-|--------|-----------|
-| `get_eleicoes_ordinarias()` | Lista todas as eleições ordinárias |
-| `get_anos_eleitorais()` | Lista anos eleitorais disponíveis |
-| `get_cargos_municipio(eleicao_id, municipio_cod)` | Cargos disponíveis em um município |
-| `get_eleicoes_suplementares_estados(ano)` | Estados com eleições suplementares |
-| `get_eleicoes_suplementares(ano, uf)` | Eleições suplementares de um estado |
 
-### Candidatos
-| Método | Descrição |
-|--------|-----------|
-| `get_candidatos(ano, municipio_cod, eleicao_id, cargo_cod)` | Lista candidatos |
-| `get_candidato(ano, municipio_cod, eleicao_id, candidato_id)` | Detalhe completo |
-| `buscar_candidato_por_nome(nome, ...)` | Busca por nome (filtro local) |
-| `get_bens_candidato(...)` | Bens declarados |
-| `get_foto_candidato_url(...)` | URL da foto oficial |
-| `get_redes_sociais_candidato(...)` | Redes sociais declaradas |
-| `get_candidatos_eleitos(...)` | Filtra apenas eleitos |
-| `get_candidatos_por_partido(sigla, ...)` | Filtra por partido |
+| Método | O que devolve |
+| --- | --- |
+| `get_eleicoes_ordinarias()` | eleições ordinárias |
+| `get_anos_eleitorais()` | anos com eleição |
+| `get_cargos_municipio(eleicao_id, municipio_cod)` | cargos em disputa no município |
+| `get_eleicoes_suplementares_estados(ano)` | estados com eleição suplementar no ano |
+| `get_eleicoes_suplementares(ano, uf)` | eleições suplementares de um estado |
 
-### Prestação de Contas
-| Método | Descrição |
-|--------|-----------|
-| `get_prestacao_contas(eleicao_id, ano, municipio_cod, cargo_cod, candidato_id)` | Prestação de contas completa |
-| `get_ranking_doadores(...)` | Top doadores ordenados por valor |
+### Candidaturas
 
-### CKAN / Dados Abertos
-| Método | Descrição |
-|--------|-----------|
-| `get_datasets()` | Lista todos os datasets |
-| `buscar_datasets(termo)` | Busca por palavra-chave |
-| `get_dataset(slug)` | Metadados e arquivos de um dataset |
-| `get_datasets_candidatos()` | Datasets de candidatos |
-| `get_datasets_resultados()` | Datasets de resultados eleitorais |
-| `get_datasets_eleitorado()` | Datasets de eleitorado |
-| `get_url_download_candidatos(ano)` | URL do ZIP de candidatos |
-| `get_url_download_resultados(ano)` | URL do ZIP de resultados |
+| Método | O que devolve |
+| --- | --- |
+| `get_candidatos(ano, municipio_cod, eleicao_id, cargo_cod)` | candidatos de um cargo no município |
+| `get_candidato(ano, municipio_cod, eleicao_id, candidato_id)` | detalhe de um candidato |
+| `buscar_candidato_por_nome(nome, ano, municipio_cod, eleicao_id, cargo_cod)` | candidatos cujo nome contém o termo |
+| `get_bens_candidato(ano, municipio_cod, eleicao_id, candidato_id)` | bens declarados |
+| `get_foto_candidato_url(ano, municipio_cod, eleicao_id, candidato_id)` | endereço da foto oficial |
+| `get_redes_sociais_candidato(ano, municipio_cod, eleicao_id, candidato_id)` | sites e redes sociais declarados |
+| `get_candidatos_eleitos(ano, municipio_cod, eleicao_id, cargo_cod)` | só os eleitos |
+| `get_candidatos_por_partido(sigla_partido, ano, municipio_cod, eleicao_id, cargo_cod)` | só os de um partido |
 
-### Helpers e Constantes
-| Símbolo | Descrição |
-|---------|-----------|
-| `ELEICOES_ORDINARIAS` | Dict `{ano: eleicao_id}` com IDs conhecidos |
-| `CARGOS` | Dict `{codigo: nome}` com cargos eleitorais |
-| `nome_cargo(codigo)` | Retorna nome do cargo pelo código |
-| `nome_eleicao(eleicao_id)` | Retorna nome/ano da eleição pelo ID |
+### Prestação de contas
 
-## IDs de Eleições Conhecidos
+| Método | O que devolve |
+| --- | --- |
+| `get_prestacao_contas(eleicao_id, ano, municipio_cod, cargo_cod, candidato_id)` | prestação de contas da campanha |
+| `get_ranking_doadores(eleicao_id, ano, municipio_cod, cargo_cod, candidato_id)` | doadores do maior para o menor valor |
 
-| Ano | ID da Eleição | Tipo |
-|-----|---------------|------|
+### Dados abertos (CKAN)
+
+| Método | O que devolve |
+| --- | --- |
+| `get_datasets()` | nomes de todos os conjuntos de dados |
+| `buscar_datasets(termo)` | até 20 conjuntos que casam com o termo |
+| `get_dataset(slug)` | metadados e arquivos de um conjunto |
+| `get_datasets_candidatos()` | conjuntos sobre candidatos |
+| `get_datasets_resultados()` | conjuntos sobre resultados |
+| `get_datasets_eleitorado()` | conjuntos sobre eleitorado |
+| `get_url_download_candidatos(ano)` | endereço de um ZIP de candidatos do ano |
+| `get_url_download_resultados(ano)` | endereço de um ZIP de resultados do ano |
+
+### Constantes e funções auxiliares
+
+| Símbolo | O que é |
+| --- | --- |
+| `ELEICOES_ORDINARIAS` | dicionário `{ano: eleicao_id}`, com o ano em texto (`"2024"`) |
+| `CARGOS` | dicionário `{codigo: nome}` dos cargos |
+| `nome_cargo(codigo)` | nome do cargo, ou `"Cargo desconhecido"` |
+| `nome_eleicao(eleicao_id)` | ano da eleição, ou `"Eleição {id}"` quando o ID não está na tabela |
+
+## Códigos
+
+IDs de eleições ordinárias em `ELEICOES_ORDINARIAS`:
+
+| Ano | ID da eleição | Tipo |
+| --- | --- | --- |
 | 2024 | `2045202024` | Municipais |
-| 2022 | `2040602022` | Gerais (Federal) |
+| 2022 | `2040602022` | Gerais |
 | 2020 | `2030402020` | Municipais |
-| 2018 | `2022802018` | Gerais (Federal) |
+| 2018 | `2022802018` | Gerais |
 | 2016 | `2` | Municipais |
 | 2014 | `680` | Gerais |
 
-## Códigos de Cargos
+Códigos de cargos em `CARGOS`:
 
 | Código | Cargo |
-|--------|-------|
+| --- | --- |
 | 3 | Governador |
 | 4 | Vice-Governador |
 | 5 | Senador |
 | 6 | Deputado Federal |
 | 7 | Deputado Estadual |
+| 9 | 1º Suplente |
+| 10 | 2º Suplente |
 | 11 | Prefeito |
 | 12 | Vice-Prefeito |
 | 13 | Vereador |
+
+Códigos TSE de municípios de exemplo estão em [`references/divulgacandcontas-api.md`](references/divulgacandcontas-api.md).
+
+## Erros e logs
+
+```python
+from tse_client import (
+    TSEAPIError,         # base de todos os erros
+    TSEConnectionError,  # falha de conexão
+    TSETimeoutError,     # tempo esgotado
+    TSENotFoundError,    # HTTP 404
+    TSEValidationError,  # definida no módulo, ainda sem uso no cliente
+)
+
+try:
+    anos = await client.get_anos_eleitorais()
+except TSETimeoutError:
+    print("A API demorou para responder")
+except TSENotFoundError:
+    print("Recurso não encontrado")
+except TSEAPIError as erro:
+    print(f"Erro na API: {erro}")
+```
+
+O módulo registra avisos no logger `tse_client`. Para ver os detalhes:
+
+```python
+import logging
+
+logging.basicConfig(level=logging.DEBUG, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
+```
 
 ## Testes
 
 ```bash
 pip install -r requirements-dev.txt
-pytest tests/ -v
+pytest tests/ -v                                  # sem rede, respostas simuladas
+pytest tests/ --cov=tse_client --cov-report=html  # cobertura
 ```
 
-## Referências
+## Mais exemplos
 
-- [DivulgaCandContas REST API](https://divulgacandcontas.tse.jus.br/divulga/)
+O script [`scripts/example_usage.py`](scripts/example_usage.py) roda em sequência anos eleitorais, constantes, candidatos de um município e conjuntos de dados.
+
+### Candidatos a prefeito de um município
+
+```python
+from tse_client import ELEICOES_ORDINARIAS, TSEClient
+
+client = TSEClient()
+try:
+    candidatos = await client.get_candidatos(
+        ano=2024,
+        municipio_cod="71072",                   # código TSE de São Paulo/SP
+        eleicao_id=ELEICOES_ORDINARIAS["2024"],
+        cargo_cod="11",                          # Prefeito
+    )
+    for candidato in candidatos:
+        print(candidato.get("nomeUrna"), "-", candidato.get("siglaPartido"))
+finally:
+    await client.close()
+```
+
+### Bens e doadores de um candidato
+
+Use o campo `id` de um item devolvido por `get_candidatos()`.
+
+```python
+eleicao_id = ELEICOES_ORDINARIAS["2024"]
+candidato_id = "ID_DO_CANDIDATO"
+
+bens = await client.get_bens_candidato(2024, "71072", eleicao_id, candidato_id)
+print(f"{len(bens)} bens declarados")
+
+ranking = await client.get_ranking_doadores(eleicao_id, 2024, "71072", "11", candidato_id)
+for doador in ranking[:5]:
+    print(doador.get("nome"), doador.get("valor"))
+```
+
+### Arquivo de candidatos para download em massa
+
+```python
+url = await client.get_url_download_candidatos(2024)
+print(url)  # confira o nome do arquivo antes de baixar
+```
+
+## Links
+
+- [DivulgaCandContas](https://divulgacandcontas.tse.jus.br/divulga/)
 - [Portal de Dados Abertos do TSE](https://dadosabertos.tse.jus.br/)
-- [CKAN API Docs](https://docs.ckan.org/en/2.10/api/)
-- [TSE - Tribunal Superior Eleitoral](https://www.tse.jus.br/)
+- [Documentação da API do CKAN](https://docs.ckan.org/en/2.10/api/)
+- [Tribunal Superior Eleitoral](https://www.tse.jus.br/)
+- [SKILL.md](SKILL.md), instruções para o agente
+- [references/](references/), rotas, exemplos de resposta e códigos das duas APIs
 
-## Licenca
+## Licença e autoria
 
-MIT — veja [LICENSE](LICENSE) para detalhes.
+Licença MIT. Autor: Daniel Marques ([@olegantonov](https://github.com/olegantonov)).
