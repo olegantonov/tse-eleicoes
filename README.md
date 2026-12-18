@@ -4,6 +4,8 @@
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Tests](https://github.com/olegantonov/tse-eleicoes/actions/workflows/tests.yml/badge.svg)](https://github.com/olegantonov/tse-eleicoes/actions/workflows/tests.yml)
 
+**English:** [see below](#english).
+
 Skill para agentes de código compatíveis com SKILL.md e cliente Python assíncrono que consulta as APIs públicas do Tribunal Superior Eleitoral (TSE), para quem pesquisa, apura ou acompanha eleições, candidaturas e prestação de contas sem montar cada requisição à mão.
 
 ![Fluxo em quatro colunas: quem pergunta, a skill e o pacote tse-eleicoes, as rotas oficiais do TSE e o que volta](docs/fluxo.svg)
@@ -273,3 +275,86 @@ print(url)  # confira o nome do arquivo antes de baixar
 ## Licença e autoria
 
 Licença MIT. Autor: Daniel Marques ([@olegantonov](https://github.com/olegantonov)).
+
+## English
+
+`tse-eleicoes` is a skill for coding agents that read `SKILL.md`, plus an async Python client for the public APIs of Brazil's Superior Electoral Court (Tribunal Superior Eleitoral, TSE). It is for people who research, report on or follow elections, candidacies and campaign finance and do not want to build each request by hand.
+
+### Who it is for
+
+- **Research:** official datasets on candidates, results and the electorate from the Open Data Portal, with a link to each file.
+- **Journalism:** a municipality's candidates by office, declared assets and campaign finance reports.
+- **Advisory work:** offices contested in a municipality, supplementary elections by state and a party's candidates.
+- **Citizens:** regular elections, election years and the elected candidates of a municipality.
+
+### Data source
+
+The package uses two public TSE sources, with no sign-up or key, and calls 11 routes:
+
+- [DivulgaCandContas](https://divulgacandcontas.tse.jus.br/divulga/) at `https://divulgacandcontas.tse.jus.br/divulga/rest/v1`, for elections, candidacies and campaign finance.
+- [Open Data Portal (CKAN)](https://dadosabertos.tse.jus.br/) at `https://dadosabertos.tse.jus.br/api/3/action`, for the dataset catalog and download files.
+
+Routes are listed by topic in [Dados e fonte](#dados-e-fonte); every client method is listed in [Métodos do cliente](#métodos-do-cliente); election IDs and office codes are in [Códigos](#códigos). Name search and the elected and party filters run in the client over the list from `/candidatura/listar`. The [`references/`](references/) folder documents both APIs, with sample responses and municipality codes.
+
+### Installation
+
+**As a skill:** clone the repository into your agent's skills folder. The agent reads `SKILL.md`, checks `references/` and imports `tse_client.py`.
+
+```bash
+git clone https://github.com/olegantonov/tse-eleicoes.git
+```
+
+**As a Python package:** requires Python 3.11 or newer. The only runtime dependency is `httpx`.
+
+```bash
+git clone https://github.com/olegantonov/tse-eleicoes.git
+cd tse-eleicoes
+pip install -r requirements.txt        # httpx
+pip install -r requirements-dev.txt    # httpx, pytest, ruff, mypy e black
+```
+
+### Quick start
+
+```python
+import asyncio
+
+from tse_client import TSEClient
+
+
+async def main():
+    client = TSEClient()
+    try:
+        dataset = await client.get_dataset("candidatos-2024")
+        print(dataset["title"])
+        for recurso in dataset["resources"][:3]:
+            print("-", recurso["name"])
+    finally:
+        await client.close()
+
+
+asyncio.run(main())
+```
+
+Actual output on 2026-12-18:
+
+```text
+Candidatos - 2024
+- Candidatos
+- Candidatos - Informações complementares
+- Bens de candidatos
+```
+
+The [`scripts/example_usage.py`](scripts/example_usage.py) script runs, in sequence, election years, constants, a municipality's candidates and datasets. More examples are in [Mais exemplos](#mais-exemplos).
+
+### Status and limits
+
+- Version 1.0.0, per `pyproject.toml` and `SKILL.md`. The repository has no tag yet.
+- The client retries each request up to 3 times on timeout, connection error or HTTP 5xx, waiting longer each time. HTTP 404 raises `TSENotFoundError` right away. Other 4xx errors raise `TSEAPIError` without a retry.
+- On 2026-12-18, test calls to DivulgaCandContas got HTTP 403, while the Open Data Portal responded normally. The DivulgaCandContas examples in this README follow the code and the tests, but were not run on that date.
+- `get_url_download_candidatos(ano)` and `get_url_download_resultados(ano)` return the first `.zip` file whose address contains the year. Check the file name before downloading: it may not be the main file of the dataset.
+- All client errors derive from `TSEAPIError`. See [Erros e logs](#erros-e-logs).
+- The [`tests.yml`](.github/workflows/tests.yml) workflow runs `pytest tests/` on Python 3.11 and 3.12 on every push and pull request to `main`. The 36 tests use mocked responses and make no network calls.
+
+### License
+
+MIT License. Author: Daniel Marques ([@olegantonov](https://github.com/olegantonov)).
